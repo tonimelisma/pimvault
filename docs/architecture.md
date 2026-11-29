@@ -1,31 +1,30 @@
 # Architecture
 
-How pimvault is built today and why. Behavior is in [requirements](requirements.md); each
-structural choice links the ADR behind it.
+How pimvault is built today and why: the overview, the data and the flows that cross modules.
+Each module's design, invariants and failure handling are in its own doc under
+[`design/`](design/), which starts with the paths it governs. Behavior is in
+[requirements](requirements.md); each structural choice links the ADR behind it.
 
 ## Components
 
 One binary, `cmd/pimvault`, calls `internal/cli`; everything else is an `internal/` package with
-one responsibility ([ADR 0014](adr/0014-one-module-code-adapted-from-onedrive-go.md)).
+one responsibility ([ADR 0014](adr/0014-one-module-code-adapted-from-onedrive-go.md)). Every
+`internal/` package is governed by exactly one design doc (`script/design-check`).
 
-| Package | Owns |
-|---|---|
-| `cli` | The command line: flags, logging, exit codes, the commands, progress and status lines. Wires the other packages together. |
-| `config` | Directory resolution (flag > environment > `config.toml` > XDG) and loading `config.toml`. |
-| `account` | Account identity (`provider:email`) and the registry: the set of sign-in files. |
-| `login`, `oauthflow`, `tokenfile` | Provider OAuth settings and finding the signed-in account; the paste-URL PKCE flow and the token source that saves refreshed tokens ([ADR 0004](adr/0004-own-oauth-apps-paste-url-sign-in.md), [ADR 0016](adr/0016-upstream-oauth2-with-saving-token-source.md)); token files. |
-| `httpretry`, `googleapi` | Retries with retry-after for every request; what the Google REST clients share ([ADR 0002](adr/0002-plain-rest-clients.md)). |
-| `gmail`, `gcal`, `gpeople`, `gtasks`, `graph`, `outlookimap` | One client per provider API, plain REST/JSON (IMAP for Outlook.com writes), and the encoders from provider JSON to `.ics` and `.vcf`. Each has a `…test` fake. |
-| `icalfile`, `vcardfile`, `vtimezone`, `wintz`, `mailheader` | Format helpers: iCalendar envelopes and VTIMEZONEs, vCard writing, Windows-to-IANA zones, lenient mail headers. |
-| `archive`, `atomicfile` | The archive's files: where items live, case-safe names, long names, atomic writes, the `.deleted` area ([ADR 0007](adr/0007-open-formats-one-file-per-item.md), [ADR 0008](adr/0008-file-names-from-provider-ids.md), [ADR 0010](adr/0010-deleted-items-kept-aside.md)). |
-| `state` | Per-account sync state as JSON, and the run lock ([ADR 0013](adr/0013-accounts-in-parallel-one-run-per-state.md)). |
-| `backup` | Bringing the archive in line with an account, and `verify`. |
-| `restore` | Writing an archive into an account (restore and migrate), with dedupe ([ADR 0011](adr/0011-how-items-are-written.md), [ADR 0012](adr/0012-dedupe-by-standard-keys.md)). |
-| `e2e` | The end-to-end tests (`-tags e2e`) and the Key Vault client for the test tokens ([ADR 0019](adr/0019-test-tokens-in-azure-key-vault.md)). |
+| Design doc | Packages | Owns |
+|---|---|---|
+| [Command line](design/cli.md) | `cmd/pimvault`, `cli`, `config` | Flags, logging, exit codes, the commands, progress and status lines, directory resolution and `config.toml`. Wires the other packages together. |
+| [Sign-in and accounts](design/signin.md) | `login`, `oauthflow`, `tokenfile`, `account` | Provider OAuth settings, the paste-URL PKCE flow, the token source that saves refreshed tokens, token files, account identity and the registry. |
+| [Provider clients](design/providers.md) | `gmail`, `gcal`, `gpeople`, `gtasks`, `graph`, `outlookimap`, `googleapi`, `httpretry` | One plain REST client per provider API (IMAP for Outlook.com mail writes), the encoders from provider JSON to `.ics` and `.vcf`, retries. Each has a `…test` fake. |
+| [File formats](design/formats.md) | `icalfile`, `vcardfile`, `vtimezone`, `wintz`, `mailheader` | iCalendar envelopes and VTIMEZONEs, vCard writing, Windows-to-IANA zones, lenient mail headers. |
+| [Archive](design/archive.md) | `archive`, `atomicfile` | Where items live, case-safe names, long names, atomic writes, the `.deleted` area. |
+| [Backup and verify](design/backup.md) | `backup`, `state` | Bringing the archive in line with an account, `verify`, sync state and the run lock. |
+| [Restore and migrate](design/restore.md) | `restore` | Writing an archive into an account, with dedupe. |
+| [End-to-end test and live tools](design/e2e.md) | `e2e`, `script/live` | The end-to-end tests against the test accounts and the tools that sign them in and seed them. |
 
 `oauthflow`, `tokenfile` and `httpretry` import no other pimvault package, so they can move to
-their own repository. `script/live/` holds the live tools (test-account tokens, re-sign-in,
-seeding the test accounts, the cloud session's vault token); `script/release.sh` builds releases.
+their own repository. `script/release.sh` builds releases
+([ADR 0020](adr/0020-attested-releases-from-ci-green-main.md)).
 
 ## Data
 
@@ -48,9 +47,9 @@ seeding the test accounts, the cloud session's vault token); `script/release.sh`
   account and data type, `backup` asks the provider client for changes since the stored token
   (or a full listing when there is none, it expired, or a Gmail label was renamed;
   [ADR 0009](adr/0009-change-tokens-with-full-listing-fallback.md)), plans where every item
-  belongs, then downloads, moves and keeps aside files one at a time, withholding mass deletions.
-  A data type that fails leaves its part of the state as it was; the account's state file is
-  saved once its data types have run (never in a dry run).
+  belongs, then downloads, moves and keeps aside files one at a time through `archive`,
+  withholding mass deletions. The account's state file is saved once its data types have run
+  (never in a dry run).
 - **verify**: counts per collection in the account and the archive, then reads every file.
 - **restore / migrate**: `restore` reads the archive, lists what the target has, matches items by
   the standards' keys and archive IDs, maps folders and collections by role then name, repairs
@@ -63,14 +62,5 @@ seeding the test accounts, the cloud session's vault token); `script/release.sh`
 Accounts run in parallel goroutines; within an account everything is sequential (F83). Each
 account has its own state file, archive directory, token source and quota, so they share
 nothing but the output, which `cli` orders. One process per state directory, enforced by a lock
-file that a crashed run's successor takes over.
-
-## Failure handling
-
-- An item that fails is logged and counted; the run goes on, keeps the change token where the
-  provider would otherwise skip the item next time, and exits 1.
-- A refused sign-in skips that account (exit 3); others continue.
-- Throttling and transient errors are retried with the provider's retry-after; a refused
-  refresh is final.
-- Every file write is atomic; leftovers of a crashed run are removed at the next backup.
-- Lost or corrupt state costs a full listing; a missing archive file is downloaded again.
+file that a crashed run's successor takes over
+([ADR 0013](adr/0013-accounts-in-parallel-one-run-per-state.md)).

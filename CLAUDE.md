@@ -110,6 +110,7 @@ go test -race ./...                   # the whole unit test suite
 go test -race -run TestName ./internal/<package>/   # one test
 golangci-lint fmt ./...               # format
 script/process-check                  # requirements, Validates tags, aliases and doc links agree
+script/design-check                   # every package is governed by exactly one docs/design/ doc
 script/stage start | pre-merge <PR> | post-merge <PR>
 actionlint                            # after workflow changes (go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12)
 ```
@@ -119,7 +120,11 @@ actionlint                            # after workflow changes (go install githu
 - `docs/index.md` maps every doc. Requirements live in `docs/requirements.md`: stable IDs, one
   EARS sentence each, current behavior only, each `[verified]` by a test tagged
   `Validates: <ID>` or `unverified: <why>`. Future work lives in GitHub issues, not in docs.
-- `docs/architecture.md` says how the code is built and why; `docs/adr/NNNN-title.md` records each
+- `docs/architecture.md` is the overview: components, data, cross-module flows and concurrency.
+  Each module's design is `docs/design/<module>.md`, starting with `GOVERNS: <paths>`; every
+  package under `internal/`, `cmd/` and `script/` is governed by exactly one design doc
+  (`script/design-check`), and a change to a package updates its design doc in the same PR.
+  `docs/adr/NNNN-title.md` records each
   decision (superseded, never deleted); `docs/lessons.md` holds rules learned and open problems,
   and is pruned when they are resolved.
 - The former decision log's row numbers (`D1`–`D203`, `O31`, `O138`, `O139`) are aliases on the
@@ -137,7 +142,7 @@ actionlint                            # after workflow changes (go install githu
    issue, acceptance criteria, what is out of scope.
 3. **Test first**, then implement with the instrumentation flywheel.
 4. **Verify** with the one verify command; it must be green before pushing.
-5. **Docs** (requirements, architecture, ADRs, lessons, this file) in the same PR.
+5. **Docs** (requirements, architecture and design docs, ADRs, lessons, this file) in the same PR.
 6. **Land**: PR, wait for `CI gate`, squash-merge, which releases (see Git, CI and PRs).
 7. **Report**: after the merge, one PR comment with the Definition of Done checklist and the final
    increment report (below).
