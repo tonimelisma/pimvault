@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Checks that releases build reproducibly (PV-271): builds the committed HEAD twice with
+# script/release.sh, each time in a fresh clone at a different path with its own empty build
+# cache, and fails unless the two SHA256SUMS files are identical. Both builds use the same
+# throwaway local tag (v0.0.0, never pushed), since release.sh builds a checked-out tag.
+# Uncommitted changes are not built. CI runs it on every pull request and push to main.
+set -euo pipefail
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+head=$(git -C "$root" rev-parse HEAD)
+work=$(mktemp -d)
+trap 'chmod -R u+w "$work" 2>/dev/null; rm -rf "$work"' EXIT
+
+for side in first second-build; do
+	src="$work/$side/pimvault"
+	git clone --quiet --no-hardlinks --no-checkout "file://$root" "$src"
+	git -C "$src" checkout --quiet --detach "$head"
+	git -C "$src" tag --force v0.0.0 "$head" >/dev/null
+	echo "reproducible-build: building $head in $src"
+	GOCACHE="$work/$side/cache" GOFLAGS= "$src/script/release.sh" v0.0.0 >/dev/null
+done
+
+if ! cmp -s "$work/first/pimvault/dist/SHA256SUMS" "$work/second-build/pimvault/dist/SHA256SUMS"; then
+	echo "reproducible-build: the two builds differ" >&2
+	diff "$work/first/pimvault/dist/SHA256SUMS" "$work/second-build/pimvault/dist/SHA256SUMS" >&2 || true
+	exit 1
+fi
+
+echo "reproducible-build: both builds of $head are identical"
+cat "$work/first/pimvault/dist/SHA256SUMS"

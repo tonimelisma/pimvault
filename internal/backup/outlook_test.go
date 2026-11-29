@@ -85,6 +85,23 @@ func TestOutlookMail_FirstBackup(t *testing.T) {
 	assert.Equal(t, "one", string(data))
 }
 
+// Validates: PV-012
+func TestOutlookMail_FlagsAreNotArchived(t *testing.T) {
+	f := newOutlookFixture(t)
+	f.srv.Add("m1", "f-inbox", flaggedMail)
+	f.srv.SetFlags("m1", true, true)
+
+	f.backup(t)
+
+	assert.Equal(t, []string{"Inbox/m1.eml"}, f.files(t))
+	assertNoFlags(t, filepath.Join(f.root, "Inbox", "m1.eml"))
+
+	// A change of flags alone leaves the archived file as it was.
+	f.srv.SetFlags("m1", false, false)
+	f.backup(t)
+	assertNoFlags(t, filepath.Join(f.root, "Inbox", "m1.eml"))
+}
+
 // Validates: PV-101, PV-102
 func TestOutlookMail_IncrementalMovesAndDeletes(t *testing.T) {
 	f := newOutlookFixture(t)

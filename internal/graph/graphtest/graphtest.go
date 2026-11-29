@@ -63,6 +63,9 @@ type folder struct {
 type message struct {
 	folder string
 	raw    []byte
+	// read and flagged are the message's flags, which Graph reports as
+	// isRead and flag next to the message, never in its MIME content.
+	read, flagged bool
 }
 
 type change struct {
@@ -132,6 +135,17 @@ func (s *Server) Add(id, folderID, raw string) {
 
 	s.messages[id] = &message{folder: folderID, raw: []byte(raw)}
 	s.record(folderID, id)
+}
+
+// SetFlags marks a message read or unread and flagged or not, like Outlook
+// does; a delta listing reports the change.
+func (s *Server) SetFlags(id string, read, flagged bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	m := s.messages[id]
+	m.read, m.flagged = read, flagged
+	s.record(m.folder, id)
 }
 
 // Move moves a message to another folder; its immutable ID stays the same.
@@ -379,6 +393,14 @@ func (s *Server) serveDelta(w http.ResponseWriter, r *http.Request, folderID str
 		v := map[string]any{"id": it.id}
 		if it.removed {
 			v["@removed"] = map[string]string{"reason": "deleted"}
+		} else if m := s.messages[it.id]; m.read || m.flagged {
+			status := "notFlagged"
+			if m.flagged {
+				status = "flagged"
+			}
+
+			v["isRead"] = m.read
+			v["flag"] = map[string]string{"flagStatus": status}
 		}
 
 		values = append(values, v)

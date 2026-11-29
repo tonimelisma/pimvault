@@ -116,6 +116,21 @@ func TestGoogleContacts_FirstBackup(t *testing.T) {
 	assert.NotContains(t, f.read(t, "c2"), "PHOTO", "default avatars are skipped (D151)")
 }
 
+// Validates: PV-008
+func TestGoogleContacts_OtherContactsAreLeftOut(t *testing.T) {
+	f := newGpeopleFixture(t)
+	f.srv.Put(contact(t, "c1", "Ann"))
+	other := contact(t, "o1", "Someone written to", `"emailAddresses": [{"value": "someone@example.com"}]`)
+	other.ResourceName = "otherContacts/o1"
+	f.srv.PutOther(other)
+
+	res := f.backup(t)
+
+	assert.Equal(t, backup.Result{Files: 1, Downloaded: 1}, res)
+	assert.Equal(t, []string{"Contacts/c1.vcf"}, listFiles(t, f.root))
+	assert.Zero(t, f.srv.Requests["/otherContacts"], "backup never lists Other contacts")
+}
+
 // Validates: PV-102
 func TestGoogleContacts_Changes(t *testing.T) {
 	f := newGpeopleFixture(t)

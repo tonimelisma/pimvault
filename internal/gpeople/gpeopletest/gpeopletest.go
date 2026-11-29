@@ -27,6 +27,7 @@ type Server struct {
 
 	mu      sync.Mutex
 	people  map[string]gpeople.Person // resource name → contact
+	others  map[string]gpeople.Person // resource name → Other contact
 	changed map[string]int            // resource name → change number
 	groups  map[string]string         // resource name → name
 	photos  map[string][]byte         // photo ID → JPEG
@@ -43,6 +44,8 @@ type Server struct {
 	// uploaded holds photos set through the API.
 	uploaded map[string][]byte
 	created  int
+	// Requests counts requests by path, such as "/otherContacts".
+	Requests map[string]int
 }
 
 // New starts a fake server; it is closed when the test ends.
@@ -51,11 +54,13 @@ func New(t *testing.T) *Server {
 
 	s := &Server{
 		people:   make(map[string]gpeople.Person),
+		others:   make(map[string]gpeople.Person),
 		changed:  make(map[string]int),
 		groups:   make(map[string]string),
 		photos:   make(map[string][]byte),
 		written:  make(map[string]map[string]any),
 		uploaded: make(map[string][]byte),
+		Requests: make(map[string]int),
 	}
 
 	srv := httptest.NewServer(http.HandlerFunc(s.serve))
@@ -73,6 +78,16 @@ func (s *Server) Put(p gpeople.Person) {
 	s.seq++
 	s.people[p.ResourceName] = p
 	s.changed[p.ResourceName] = s.seq
+}
+
+// PutOther creates an "Other contact": someone the account wrote to but
+// never saved. Like the People API, it is listed only by /otherContacts,
+// never among the connections.
+func (s *Server) PutOther(p gpeople.Person) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.others[p.ResourceName] = p
 }
 
 // Delete deletes a contact. Like the People API, a change listing reports
@@ -123,11 +138,22 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	s.Requests[r.URL.Path]++
+
 	switch {
 	case r.Method != http.MethodGet:
 		s.serveWrite(w, r)
 	case r.URL.Path == "/people/me/connections":
 		s.serveConnections(w, r)
+	case r.URL.Path == "/otherContacts":
+		names := slices.Sorted(maps.Keys(s.others))
+		others := make([]gpeople.Person, len(names))
+
+		for i, name := range names {
+			others[i] = s.others[name]
+		}
+
+		writeJSON(w, map[string]any{"otherContacts": others})
 	case r.URL.Path == "/contactGroups":
 		s.serveGroups(w)
 	case strings.HasPrefix(r.URL.Path, "/photos/"):
