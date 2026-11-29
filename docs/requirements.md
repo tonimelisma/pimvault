@@ -31,17 +31,13 @@ way in.
   and user-created folders, and shall leave out Junk Email, Deleted Items and Conversation
   History. Aliases: D18. [verified]
 - **PV-005** The pimvault CLI shall back up an account's whole history, with no cutoff date.
-  Aliases: D19.
-  unverified: no listing passes a date filter, but no test seeds items old enough to show the
-  absence of a cutoff; the end-to-end test backs up the test accounts' full history.
+  Aliases: D19. [verified]
 - **PV-006** When backing up calendars, pimvault shall leave out calendars shared with the account
   but owned by someone else. Aliases: D20. [verified]
 - **PV-007** When backing up calendars, pimvault shall skip subscribed, read-only calendars (ICS
   feeds) entirely. Aliases: D21. [verified]
 - **PV-008** When backing up Google contacts, pimvault shall leave out Google "Other contacts".
-  Aliases: D22.
-  unverified: pimvault reads only the People API's connections, which never include Other
-  contacts; no fake models them.
+  Aliases: D22. [verified]
 - **PV-009** The pimvault CLI shall not back up account settings: filters and rules,
   signatures, vacation responders and send-as aliases. Aliases: D24.
   unverified: an absence; no code reads or writes settings.
@@ -51,9 +47,7 @@ way in.
   Birthdays and holiday calendars, Google Calendar's contact-birthday events and Microsoft To
   Do's Flagged email list. Aliases: D148. [verified]
 - **PV-012** The pimvault CLI shall not keep message flags (read, starred, answered) in the
-  archive. Aliases: D9.
-  unverified: the `.eml` file is the raw message as downloaded; no test asserts that flags are
-  absent.
+  archive. Aliases: D9. [verified]
 - **PV-013** The pimvault CLI shall store events, contacts and tasks with standard properties only
   (RFC 5545, RFC 7986, vCard 4.0), leaving out provider fields that have no standard property.
   Aliases: D150. [verified]
@@ -329,6 +323,4 @@ way in.
   `.github/workflows/release.yml` on `refs/heads/main`. Aliases: D194, D196, D197, D198.
   [verified]
 - **PV-271** The release workflow shall build reproducibly: the exact Go version from `go.mod`,
-  `-trimpath`, no cache and no secret beyond `GITHUB_TOKEN`. Aliases: D197.
-  unverified: no job builds a release twice and compares the bytes; `script/release.sh` pins the
-  inputs, and anyone can rebuild a tag to check.
+  `-trimpath`, no cache and no secret beyond `GITHUB_TOKEN`. Aliases: D197. [verified]

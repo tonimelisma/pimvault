@@ -104,7 +104,8 @@ from `go.mod`), golangci-lint, GitHub Actions.
 ## Commands
 
 ```sh
-script/verify                         # everything CI checks (run before every push)
+script/verify                         # what CI checks but the double build (run before every push)
+script/reproducible-build             # build HEAD twice and compare SHA256SUMS (CI's reproducible job)
 script/check.sh                       # tidy, format, lint, build, vet (also -tags e2e), race tests
 go test -race ./...                   # the whole unit test suite
 go test -race -run TestName ./internal/<package>/   # one test
@@ -177,8 +178,10 @@ of merged PRs. That information belongs in the PR and its comments.
   fallback. Read the outcome with `gh api repos/tonimelisma/pimvault/releases/latest`. Never
   change `release.yml`'s path or the `main` ref: consumers verify releases with
   `--signer-workflow tonimelisma/pimvault/.github/workflows/release.yml --source-ref refs/heads/main`.
-- CI (`ci.yml`) runs `script/verify` and the `process` job on every PR (also when its description
-  is edited), on pushes to `main` and weekly (Tuesdays 06:23 UTC); `CI gate` needs both.
+- CI (`ci.yml`) runs `script/verify`, the `process` job and the `reproducible` job
+  (`script/reproducible-build`: the commit built twice in fresh clones must give identical
+  `SHA256SUMS`) on every PR (also when its description is edited), on pushes to `main` and weekly
+  (Tuesdays 06:23 UTC); `CI gate` needs all three.
 
 ## Cloud sessions
 

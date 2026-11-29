@@ -119,6 +119,37 @@ func TestGmailMail_FirstBackupListsEverything(t *testing.T) {
 	assert.NotEmpty(t, f.state.HistoryID)
 }
 
+// flaggedMail is a message a mailbox shows as read and starred: the flags
+// live in the provider's labels or properties, never in the message.
+const flaggedMail = "Date: Tue, 01 Sep 2026 09:00:00 +0000\r\nMessage-ID: <flags@example.com>\r\n" +
+	"Subject: flags\r\n\r\nbody\r\n"
+
+// assertNoFlags checks that an archived message is the raw download, with no
+// header that carries mail flags added.
+func assertNoFlags(t *testing.T, path string) {
+	t.Helper()
+
+	data, err := os.ReadFile(path) //nolint:gosec // G304: test path.
+	require.NoError(t, err)
+	assert.Equal(t, flaggedMail, string(data))
+
+	for _, header := range []string{"Status:", "X-Status:", "X-Keywords:", "Keywords:", "X-Gmail-Labels:", "X-Mozilla-Status"} {
+		assert.NotContains(t, string(data), header)
+	}
+}
+
+// Validates: PV-012
+func TestGmailMail_FlagsAreNotArchived(t *testing.T) {
+	f := newFixture(t)
+	// Read (no UNREAD label), starred and marked important.
+	f.srv.Add("m1", flaggedMail, "INBOX", "STARRED", "IMPORTANT")
+
+	f.backup(t)
+
+	assert.Equal(t, []string{"Inbox/m1.eml"}, f.files(t))
+	assertNoFlags(t, filepath.Join(f.root, "Inbox", "m1.eml"))
+}
+
 // Validates: PV-102
 func TestGmailMail_IncrementalFollowsHistory(t *testing.T) {
 	f := newFixture(t)

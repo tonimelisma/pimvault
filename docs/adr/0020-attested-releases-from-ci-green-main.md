@@ -70,7 +70,9 @@ tonimelisma/pimvault/.github/workflows/release.yml --source-ref refs/heads/main`
 
 The release workflow's last step, tagged `Validates: PV-270`, downloads each published binary and
 `SHA256SUMS`, checks the sums and verifies the attestation's signer workflow and source ref, and
-checks `releases/latest`.
+checks `releases/latest`. CI's `reproducible` job, tagged `Validates: PV-271`, builds every
+commit twice with `script/reproducible-build` (fresh clones at different paths, empty build
+caches) and fails unless the two `SHA256SUMS` match.
 
 ## Retirement proof
 
