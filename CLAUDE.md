@@ -205,9 +205,10 @@ dispatches.
   `PIMVAULT_E2E_KEY_VAULT`), so `go run ./script/live/tokens -out DIR` signs pimvault in as the
   test accounts; then `go build -o /tmp/pimvault ./cmd/pimvault` and run it with
   `XDG_CONFIG_HOME=DIR`. The token lasts about an hour; renew it with
-  `export PIMVAULT_E2E_ACCESS_TOKEN="$(script/live/vault-token)"`. Without the environment's
-  `MELISMA_SECRETS_CLIENT_SECRET` or the network to Entra ID and the vault, the hook says why and
-  exports nothing. IMAP (port 993) is refused in cloud sessions; anything needing it runs through
+  `export PIMVAULT_E2E_ACCESS_TOKEN="$(script/live/vault-token)"`. It signs in as the app the
+  environment's `AZURE_CLIENT_ID` names, with its `MELISMA_SECRETS_CLIENT_SECRET` (no built-in
+  client ID). Without either variable or the network to Entra ID and the vault, the hook says why
+  and exports nothing. IMAP (port 993) is refused in cloud sessions; anything needing it runs through
   the end-to-end workflow.
 - End-to-end test (ADR 0018): `.github/workflows/e2e.yml` runs
   `go test -tags e2e -timeout 40m ./internal/e2e/` only in GitHub Actions: on every push to
@@ -263,8 +264,8 @@ One-time steps only the maintainer can do; agents never handle secret values.
   `gh-pimvault-e2e` (Key Vault Secrets Officer on that vault, one federated credential for this
   repository's immutable OIDC subject of the environment `e2e`) and the GitHub environment `e2e`
   holding its IDs as variables. No key or client secret exists for it; GitHub holds no secret.
-- The cloud sessions' shared Entra ID app `cloud-sessions-reader` (its client secret is the cloud
-  environment's `MELISMA_SECRETS_CLIENT_SECRET`) has Key Vault Secrets Officer on
+- The cloud sessions' shared Entra ID app `cloud-sessions-reader` (its client ID is the cloud
+  environment's `AZURE_CLIENT_ID`, its client secret `MELISMA_SECRETS_CLIENT_SECRET`) has Key Vault Secrets Officer on
   `kv-pimvault-ci`, and the cloud environment allows `login.microsoftonline.com` and
   `kv-pimvault-ci.vault.azure.net`.
 - A re-sign-in, when a test token fails: open the URL the agent gives you in a private tab, sign
