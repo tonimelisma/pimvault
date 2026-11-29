@@ -25,5 +25,6 @@ touches ([ADR 0018](../adr/0018-e2e-in-github-actions.md),
   accounts' tokens (`secrets.go`).
 - `script/live/tokens` writes the test accounts' sign-ins from the vault (and masks them in
   workflow logs); `e2elogin` re-signs a test account in through the paste-URL flow; `seed` fills
-  the test accounts; `vault-token` renews the cloud session's Key Vault token;
+  the test accounts; `vault-token` renews the cloud session's Key Vault token, signing in as the app
+  `AZURE_CLIENT_ID` names (no built-in ID; `vault_token_test.sh` covers its environment checks);
   `google-setup.sh` enables the Google APIs for the maintainer.

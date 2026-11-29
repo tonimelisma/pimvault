@@ -50,8 +50,8 @@ refreshes add a secret version. The Workload Identity pool and the `pimvault-e2e
 account are no longer used (D202).
 
 Cloud sessions reach the same vault: the session-start hook signs in as the shared cloud app
-`cloud-sessions-reader` (client-credentials flow with the environment's
-`MELISMA_SECRETS_CLIENT_SECRET`; Key Vault Secrets Officer on the vault) through
+`cloud-sessions-reader` (client-credentials flow as the app the environment's `AZURE_CLIENT_ID`
+names, with its `MELISMA_SECRETS_CLIENT_SECRET`; Key Vault Secrets Officer on the vault) through
 `script/live/vault-token` and exports the token and vault name the same way, so live probes and
 re-sign-in run in a cloud session; IMAP stays CI-only, as sessions cannot reach port 993 (D202).
 
