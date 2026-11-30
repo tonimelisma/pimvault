@@ -104,7 +104,7 @@ from `go.mod`), golangci-lint, GitHub Actions.
 ## Commands
 
 ```sh
-script/verify                         # what CI checks but the double build (run before every push)
+script/verify                         # what CI checks but the double build (CI runs it; see Increment lifecycle)
 script/reproducible-build             # build HEAD twice and compare SHA256SUMS (CI's reproducible job)
 script/check.sh                       # tidy, format, lint, build, vet (also -tags e2e), race tests
 go test -race ./...                   # the whole unit test suite
@@ -142,7 +142,10 @@ actionlint                            # after workflow changes (go install githu
 2. **Ready**: write the Definition of Ready in the PR body: the problem, requirement IDs or
    issue, acceptance criteria, what is out of scope.
 3. **Test first**, then implement with the instrumentation flywheel.
-4. **Verify** with the one verify command; it must be green before pushing.
+4. **Verify in CI, once.** Locally run only the tests you wrote or touched (red, then green) and
+   the seconds-long checks (format, lint). Never run the full suite or `script/verify` locally as
+   a pre-push gate: push, open the PR and let CI run it; do the docs while it runs. Reproduce a CI
+   failure locally with only the failing test.
 5. **Docs** (requirements, architecture and design docs, ADRs, lessons, this file) in the same PR.
 6. **Land**: PR, wait for `CI gate`, squash-merge, which releases (see Git, CI and PRs).
 7. **Report**: after the merge, one PR comment with the Definition of Done checklist and the final
@@ -161,9 +164,15 @@ of merged PRs. That information belongs in the PR and its comments.
   the body, and that a PR titled `fix...` changes a test.
 - `CI gate` is the one required check: a job that needs every other job. Wait for it
   (`script/stage pre-merge <PR>`), and fix every failure; never bypass it.
-- Squash-merge as soon as `CI gate` is green, without asking: in a cloud session with
+- Squash-merge as soon as `CI gate` is green, without asking, in every session with
   `gh api -X PUT repos/<owner>/<repo>/pulls/<N>/merge -f merge_method=squash -f sha=<head sha>`
-  (`script/stage post-merge <PR>` does this); locally with `gh pr merge --auto --squash`.
+  (`script/stage post-merge <PR>` does this). Never `gh pr merge`: it uses GraphQL, which cloud
+  sessions can't reach. A PR need not be up to date with main: the push to main tests the merged
+  tree again unless it is exactly the tree the PR tested (`script/ci-tested-tree`), and a
+  release ships only a main commit whose `CI gate` passed. A red main is fixed before new work.
+- CI never tests the same tree twice: slow jobs skip when `script/ci-tested-tree` finds the tree
+  already passed (a description edit, a re-run, an up-to-date merge); the weekly run always runs
+  everything.
 - Merging to main releases; nobody tags or publishes by hand.
 - The cloud sessions' GitHub proxy refuses tag pushes, branch deletion and GraphQL: use the REST
   API (`gh api`), and leave branch deletion to GitHub's delete-on-merge and the branch-cleanup
@@ -183,10 +192,12 @@ of merged PRs. That information belongs in the PR and its comments.
   fallback. Read the outcome with `gh api repos/tonimelisma/pimvault/releases/latest`. Never
   change `release.yml`'s path or the `main` ref: consumers verify releases with
   `--signer-workflow tonimelisma/pimvault/.github/workflows/release.yml --source-ref refs/heads/main`.
-- CI (`ci.yml`) runs `script/verify`, the `process` job and the `reproducible` job
-  (`script/reproducible-build`: the commit built twice in fresh clones must give identical
+- CI (`ci.yml`) runs `script/verify` (the `check` job), the `process` job and the `reproducible`
+  job (`script/reproducible-build`: the commit built twice in fresh clones must give identical
   `SHA256SUMS`) on every PR (also when its description is edited), on pushes to `main` and weekly
-  (Tuesdays 06:23 UTC); `CI gate` needs all three.
+  (Tuesdays 06:23 UTC); `CI gate` needs all of them and the `tested` job, and `check` and
+  `reproducible` skip when `tested` finds the tree already passed. A skipped push run still
+  releases: `release.yml` checks and builds its commit itself.
 
 ## Cloud sessions
 
@@ -286,7 +297,8 @@ An increment is done when every line holds; the final report marks each âœ… or â
 - [ ] Start stage clean: main CI, the last scheduled run and recent review comments were green or
       fixed first.
 - [ ] Tests first; the regression test's red output before the fix is quoted.
-- [ ] The verify command is green, and CI is green on the final commit.
+- [ ] The new and changed tests ran red, then green, locally; `CI gate` is green on the final
+      commit.
 - [ ] Traceability and doc checks (`script/process-check`, `script/pr-check`) are green.
 - [ ] Docs and CLAUDE.md are updated in the same PR.
 - [ ] Instrumentation reviewed on touched paths: what was added, what removed, or why it is
