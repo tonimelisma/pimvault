@@ -182,22 +182,24 @@ of merged PRs. That information belongs in the PR and its comments.
   before merging (the e2e workflow runs on every PR from a branch of this repository; see Cloud
   sessions). A red `main` blocks every merge except its fix.
 - Releases (ADR 0020): when the CI run of a push to `main` succeeds, `release.yml` (run on `main`
-  only) checks the tested commit if it is still `main`'s head (else the newer commit's run
-  releases both), tags it with the next patch version of the series in `VERSION` (above every
-  tag and v0.1.2), runs `script/release.sh` and uploads the binaries, `SHA256SUMS` and a signed
-  build provenance attestation, then verifies the published release. Builds are reproducible and
-  never use a cache; the repository knows nothing of who installs it. A minor or major series
-  starts by editing `VERSION` in a PR (`0.2` releases `v0.2.0` next). A rerun for a tagged commit
-  only finishes that release; a manual `workflow_dispatch` on `main` (optional version) is the
-  fallback. Read the outcome with `gh api repos/tonimelisma/pimvault/releases/latest`. Never
-  change `release.yml`'s path or the `main` ref: consumers verify releases with
+  only) takes the tested commit if it is still `main`'s head (else the newer commit's run
+  releases both) without testing it again, tags it with the next patch version of the series in
+  `VERSION` (above every tag and v0.1.2), runs `script/release.sh` and uploads the binaries,
+  `SHA256SUMS` and a signed build provenance attestation, then verifies the published release.
+  Builds are reproducible and never use a cache; the repository knows nothing of who installs
+  it. A minor or major series starts by editing `VERSION` in a PR (`0.2` releases `v0.2.0`
+  next). A rerun for a tagged commit only finishes that release; a manual `workflow_dispatch` on
+  `main` (optional version) is the fallback, and tags only a commit whose newest `CI gate` check
+  run passed (read over REST). Read the outcome with
+  `gh api repos/tonimelisma/pimvault/releases/latest`. Never change `release.yml`'s path or the
+  `main` ref: consumers verify releases with
   `--signer-workflow tonimelisma/pimvault/.github/workflows/release.yml --source-ref refs/heads/main`.
 - CI (`ci.yml`) runs `script/verify` (the `check` job), the `process` job and the `reproducible`
   job (`script/reproducible-build`: the commit built twice in fresh clones must give identical
   `SHA256SUMS`) on every PR (also when its description is edited), on pushes to `main` and weekly
   (Tuesdays 06:23 UTC); `CI gate` needs all of them and the `tested` job, and `check` and
   `reproducible` skip when `tested` finds the tree already passed. A skipped push run still
-  releases: `release.yml` checks and builds its commit itself.
+  releases: its `CI gate` passed on a tree CI already tested, and `release.yml` only builds it.
 
 ## Cloud sessions
 

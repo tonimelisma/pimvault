@@ -24,8 +24,8 @@ permissions:
 jobs:
   # Whether this exact tree already passed `CI gate` (script/ci-tested-tree). It checks out the
   # way the slow jobs do: on a pull request the tree is GitHub's merge commit, which changes when
-  # the base moves. The release workflow builds and checks its own commit, so a skipped push
-  # run still releases.
+  # the base moves. A skipped push run still passes `CI gate`, so it still releases: the release
+  # workflow builds its commit without testing it again.
   tested:
     runs-on: ubuntu-latest
     timeout-minutes: 5

@@ -1,7 +1,8 @@
 # 0020. Every merge to main releases an attested build; VERSION names the series
 
 - Status: accepted
-- Date: 2026-11-27 (series from VERSION; the rest recorded from the decision log, decided earlier)
+- Date: 2026-11-29 (no re-test in the release; manual runs need a passed `CI gate`), 2026-11-27
+  (series from VERSION; the rest recorded from the decision log, decided earlier)
 - Aliases: D187, D194, D196, D197, D198, D200
 
 ## Context and problem
@@ -39,9 +40,12 @@ a cloud session with a version, refusing one not higher than every tag and only 
 existing tag's release on a rerun (D194). Now every merge to `main` publishes a release by itself,
 with no approval step: when the CI run of the push to `main` succeeds, `release.yml` tags and
 builds that commit if it is still `main`'s head (else the newer commit's run releases both), with
-the next patch version. Only `release.yml` run on `main` tags, releases or attests; a manual run
-is refused on any other ref, nothing runs on tag pushes, and cloud sessions never tag or release
-by hand (D198, revising D194).
+the next patch version. The release never tests the commit again: CI's success on the push is
+the proof. A manual run (`workflow_dispatch`, the fallback) has no CI run behind it, so it tags
+only a commit whose newest `CI gate` check run passed, read over the REST check-runs API. Only
+`release.yml` run on `main` tags, releases or attests; a manual run is refused on any other ref,
+nothing runs on tag pushes, and cloud sessions never tag or release by hand (D198, revising
+D194).
 
 The version is the next patch of the series `VERSION` names (`0.1` → `v0.1.9` after `v0.1.8`; a
 new series starts at `.0`), above every existing tag. The repository was deleted and recreated
